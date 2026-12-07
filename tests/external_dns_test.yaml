@@ -1,0 +1,82 @@
+suite: ExternalDNS Service
+templates:
+  - templates/external-dns.yaml
+release:
+  name: release-test
+tests:
+  - it: should render an ExternalDNS resource
+    asserts:
+      - hasDocuments:
+          count: 1
+      - equal:
+          path: apiVersion
+          value: externaldns.olm.openshift.io/v1beta1
+      - isKind:
+          of: ExternalDNS
+
+  - it: should use lowercase clusterPlatform as name
+    asserts:
+      - equal:
+          path: metadata.name
+          value: aws
+
+  - it: should use lowercase for GCP platform
+    set:
+      global:
+        clusterPlatform: GCP
+        clusterDomain: cluster.test.example.com
+    asserts:
+      - equal:
+          path: metadata.name
+          value: gcp
+      - equal:
+          path: spec.provider.type
+          value: GCP
+
+  - it: should extract the domain from clusterDomain by stripping the first label
+    asserts:
+      - equal:
+          path: spec.domains[0].name
+          value: test.example.com
+
+  - it: should handle a two-level clusterDomain
+    set:
+      global:
+        clusterPlatform: AWS
+        clusterDomain: mycluster.example.com
+    asserts:
+      - equal:
+          path: spec.domains[0].name
+          value: example.com
+
+  - it: should use the default fqdnTemplate when not set
+    asserts:
+      - contains:
+          path: spec.source.fqdnTemplate
+          content: "{{.Name}}.clustername.test.example.com"
+
+  - it: should use custom fqdnTemplate when provided
+    set:
+      dns:
+        fqdnTemplate:
+          - "{{.Name}}.custom.example.com"
+          - "{{.Name}}.other.example.com"
+    asserts:
+      - contains:
+          path: spec.source.fqdnTemplate
+          content: "{{.Name}}.custom.example.com"
+      - contains:
+          path: spec.source.fqdnTemplate
+          content: "{{.Name}}.other.example.com"
+
+  - it: should set source type to Service
+    asserts:
+      - equal:
+          path: spec.source.type
+          value: Service
+
+  - it: should require the publish label
+    asserts:
+      - equal:
+          path: spec.source.labelFilter.matchLabels["external-dns.validatedpatterns.io/publish"]
+          value: "yes"

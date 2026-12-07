@@ -1,0 +1,101 @@
+suite: ExternalDNS OpenShift Route
+templates:
+  - templates/external-dns-route.yaml
+release:
+  name: release-test
+tests:
+  - it: should not render when routes are disabled (default)
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: should render when routes are enabled
+    set:
+      dns:
+        routes:
+          enabled: true
+          routerName: default
+    asserts:
+      - hasDocuments:
+          count: 1
+      - isKind:
+          of: ExternalDNS
+
+  - it: should use platform-openshift-route as name
+    set:
+      dns:
+        routes:
+          enabled: true
+          routerName: default
+    asserts:
+      - equal:
+          path: metadata.name
+          value: aws-openshift-route
+
+  - it: should set source type to OpenShiftRoute
+    set:
+      dns:
+        routes:
+          enabled: true
+          routerName: default
+    asserts:
+      - equal:
+          path: spec.source.type
+          value: OpenShiftRoute
+
+  - it: should use the configured routerName
+    set:
+      dns:
+        routes:
+          enabled: true
+          routerName: my-router
+    asserts:
+      - equal:
+          path: spec.source.openshiftRouteOptions.routerName
+          value: "my-router"
+
+  - it: should use the default fqdnTemplate when not set
+    set:
+      dns:
+        routes:
+          enabled: true
+          routerName: default
+    asserts:
+      - contains:
+          path: spec.source.fqdnTemplate
+          content: "{{.Name}}.clustername.test.example.com"
+
+  - it: should use custom fqdnTemplate when provided
+    set:
+      dns:
+        fqdnTemplate:
+          - "{{.Name}}.custom.example.com"
+        routes:
+          enabled: true
+          routerName: default
+    asserts:
+      - contains:
+          path: spec.source.fqdnTemplate
+          content: "{{.Name}}.custom.example.com"
+
+  - it: should extract the domain from clusterDomain
+    set:
+      dns:
+        routes:
+          enabled: true
+          routerName: default
+    asserts:
+      - equal:
+          path: spec.domains[0].name
+          value: test.example.com
+
+  - it: should require the publish label
+    set:
+      dns:
+        routes:
+          enabled: true
+          routerName: default
+    asserts:
+      - equal:
+          path: spec.source.labelFilter.matchLabels["external-dns.validatedpatterns.io/publish"]
+          value: "yes"
